@@ -141,6 +141,10 @@ message RepeatType {
         google.protobuf.Empty no_repeat = 1;
         uint32 repeat = 2;
         google.protobuf.Empty loop_forever = 3;
+        // Loops infinitely, alternating direction each cycle (0 -> 1 -> 0 -> 1...).
+        google.protobuf.Empty ping_pong = 4;
+        // Plays forward/reverse for the given number of cycles.
+        uint32 ping_pong_repeat = 5;
     }
 }
 
@@ -150,12 +154,33 @@ message KeyFrame {
     google.protobuf.Duration duration = 2;
 }
 
+// Configures a damped spring easing curve.
+message SpringCurve {
+    float mass = 1;
+    float stiffness = 2;
+    float damping = 3;
+    float initial_velocity = 4;
+}
+
 // Configures the animation easing curve.
 message Easing {
     oneof type {
         google.protobuf.Empty linear = 1;
         BezierCurve bezier = 2;
+        // Step interpolation holding the previous value until the next keyframe fraction.
+        google.protobuf.Empty hold = 3;
+        SpringCurve spring = 4;
     }
+}
+
+// A self-starting ambient keyframe animation attached to a node.
+message AmbientTimeline {
+    google.protobuf.Duration duration = 1;
+    optional google.protobuf.Duration initial_delay = 2;
+    RepeatType repeat_type = 3;
+    map<string, CustomTimeline> timelines = 4;
+    optional float pivot_x = 5;
+    optional float pivot_y = 6;
 }
 
 // A Bezier curve
