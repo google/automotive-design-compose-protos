@@ -127,24 +127,41 @@ message SmoothAnimation {
     google.protobuf.Duration duration = 1;
     RepeatType repeat_type = 2;
     Easing easing = 3;
+    // Direction of playback across cycles (PLAYBACK_DIRECTION_UNSPECIFIED defaults to NORMAL).
+    PlaybackDirection direction = 4;
 }
 
 // Animation consist of key frames.
 message KeyFrameAnimation {
     repeated KeyFrame steps = 1;
     RepeatType repeat_type = 2;
+    // Direction of playback across cycles (PLAYBACK_DIRECTION_UNSPECIFIED defaults to NORMAL).
+    PlaybackDirection direction = 3;
 }
 
-// Specifies the animation repeat type.
+// Controls playback direction across cycles, orthogonal to iteration count in RepeatType.
+enum PlaybackDirection {
+    // Defaults to PLAYBACK_DIRECTION_NORMAL.
+    PLAYBACK_DIRECTION_UNSPECIFIED = 0;
+    // Plays forward (0.0 -> 1.0) on every cycle.
+    PLAYBACK_DIRECTION_NORMAL = 1;
+    // Plays in reverse (1.0 -> 0.0) on every cycle; holds 1.0 during initial_delay and settles at 0.0.
+    PLAYBACK_DIRECTION_REVERSE = 2;
+    // Alternates forward (0.0 -> 1.0) on even cycles and reverse (1.0 -> 0.0) on odd cycles (ping-pong).
+    PLAYBACK_DIRECTION_ALTERNATE = 3;
+}
+
+// Specifies the animation iteration count (orthogonal to PlaybackDirection).
 message RepeatType {
+    reserved 4, 5;
+    reserved "ping_pong", "ping_pong_repeat";
     oneof type {
+        // Plays a single cycle (1 iteration).
         google.protobuf.Empty no_repeat = 1;
+        // Plays exactly `repeat` cycles (0 completes immediately at the start boundary).
         uint32 repeat = 2;
+        // Repeats indefinitely until hidden or stopped.
         google.protobuf.Empty loop_forever = 3;
-        // Loops infinitely, alternating direction each cycle (0 -> 1 -> 0 -> 1...).
-        google.protobuf.Empty ping_pong = 4;
-        // Plays forward/reverse for the given number of cycles.
-        uint32 ping_pong_repeat = 5;
     }
 }
 
@@ -154,11 +171,16 @@ message KeyFrame {
     google.protobuf.Duration duration = 2;
 }
 
-// Configures a damped spring easing curve.
+// Configures a damped harmonic oscillator spring curve moving from progress 0.0 to 1.0:
+//   x'' + 2 * zeta * w0 * x' + w0^2 * x = 0, with x(0) = 1, x'(0) = -initial_velocity, y(t) = 1 - x(t).
 message SpringCurve {
+    // Dimensionless mass (> 0.0, finite; typical default 1.0).
     float mass = 1;
+    // Spring stiffness constant k (> 0.0, finite; typical range 100.0 - 600.0).
     float stiffness = 2;
+    // Viscous damping coefficient c (> 1e-4 enforced at import to prevent undamped oscillation; finite).
     float damping = 3;
+    // Initial velocity in normalized progress units per second (d(progress)/dt at t = 0; finite).
     float initial_velocity = 4;
 }
 
@@ -167,20 +189,52 @@ message Easing {
     oneof type {
         google.protobuf.Empty linear = 1;
         BezierCurve bezier = 2;
-        // Step interpolation holding the previous value until the next keyframe fraction.
+        // Step interpolation holding the start keyframe value until segment boundary (on reverse
+        // cycles, holds the higher-fraction keyframe value until the lower boundary).
         google.protobuf.Empty hold = 3;
         SpringCurve spring = 4;
     }
 }
 
-// A self-starting ambient keyframe animation attached to a node.
-message AmbientTimeline {
+// Specifies when a NodeAnimation starts playing on a node.
+enum AnimationTrigger {
+    // Ignored by runtimes at playback time; rejected by safety compiler on safety-critical nodes.
+    ANIMATION_TRIGGER_UNSPECIFIED = 0;
+    // Automatically starts when the node becomes visible (e.g., continuous Figma Motion timelines).
+    ANIMATION_TRIGGER_ON_VISIBLE = 1;
+}
+
+// A trigger-scoped keyframe animation attached directly to a node (NodeStyle.node_animations).
+// When multiple entries share ANIMATION_TRIGGER_ON_VISIBLE on one node, runtimes deterministically
+// select the first ON_VISIBLE entry and importers warn/deduplicate.
+// Playback equality compares only fields 1..8; provenance fields 9..10 never reset animation clocks.
+message NodeAnimation {
+    // Duration of a single playback cycle (must be finite and >= 0).
     google.protobuf.Duration duration = 1;
+    // Optional delay before playback begins (>= 0). Holds start value (0.0 for NORMAL/ALTERNATE, 1.0 for REVERSE).
     optional google.protobuf.Duration initial_delay = 2;
+    // Iteration count configuration (orthogonal to direction).
     RepeatType repeat_type = 3;
+    // Canonical property key -> CustomTimeline map.
+    // Supported keys: "Opacity", "X", "Y", "Width", "Height", "TranslateX", "TranslateY",
+    // "ScaleX", "ScaleY", "Rotation" (degrees), "CornerRadius", "TopLeftRadius",
+    // "TopRightRadius", "BottomRightRadius", "BottomLeftRadius", "StrokeWeight", "ArcData",
+    // "FillSolid:<idx>", "FillGradient:<idx>", "StrokeSolid:<idx>", "StrokeGradient:<idx>".
     map<string, CustomTimeline> timelines = 4;
+    // Horizontal transform pivot as a normalized [0.0, 1.0] fraction of the node's rendered width (default 0.5).
     optional float pivot_x = 5;
+    // Vertical transform pivot as a normalized [0.0, 1.0] fraction of the node's rendered height (default 0.5).
     optional float pivot_y = 6;
+    // Direction of playback across cycles (PLAYBACK_DIRECTION_UNSPECIFIED defaults to NORMAL).
+    PlaybackDirection direction = 7;
+    // Event/lifecycle condition that activates this animation (e.g., ANIMATION_TRIGGER_ON_VISIBLE).
+    AnimationTrigger trigger = 8;
+    // Deterministic provenance digest (e.g., "fnv1a64:v1:<16-hex>") of source Figma Motion tracks
+    // for staleness detection. Excluded from runtime playback identity comparisons.
+    optional string source_hash = 9;
+    // Source Figma file version at plugin export time for staleness diagnostics.
+    // Excluded from runtime playback identity comparisons.
+    optional string source_file_version = 10;
 }
 
 // A Bezier curve
