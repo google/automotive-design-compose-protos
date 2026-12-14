@@ -216,6 +216,8 @@ message NodeAnimation {
     // Iteration count configuration (orthogonal to direction).
     RepeatType repeat_type = 3;
     // Canonical property key -> CustomTimeline map.
+    // Importers canonicalize plugin aliases (e.g., "opacity", "translateX", "fills.<idx>.solid")
+    // into these exact wire keys before serializing .dcf files.
     // Supported keys: "Opacity", "X", "Y", "Width", "Height", "TranslateX", "TranslateY",
     // "ScaleX", "ScaleY", "Rotation" (degrees), "CornerRadius", "TopLeftRadius",
     // "TopRightRadius", "BottomRightRadius", "BottomLeftRadius", "StrokeWeight", "ArcData",
