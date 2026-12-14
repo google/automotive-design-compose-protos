@@ -60,12 +60,60 @@ message ArcDataValue {
     float inner_radius = 3;
 }
 
+// Represents per-edge stroke weights in dp/px.
+message StrokeWeightsValue {
+    float top = 1;
+    float right = 2;
+    float bottom = 3;
+    float left = 4;
+}
+
+// Represents a box or text shadow. Offsets, blur_radius, and spread_radius are in dp/px.
+message ShadowValue {
+    float offset_x = 1;
+    float offset_y = 2;
+    float blur_radius = 3;
+    float spread_radius = 4;
+    RgbaValue color = 5;
+    // True for inset (inner) shadows, false for outset (drop) shadows.
+    bool inset = 6;
+}
+
+// Represents a list of box shadows.
+message ShadowListValue {
+    repeated ShadowValue shadows = 1;
+}
+
+// Represents a row-major 2x3 2D affine transform matrix (e.g. image fill transform):
+//   [ m00  m01  m02 ]   where (m02, m12) is translation.
+//   [ m10  m11  m12 ]
+message Transform2DValue {
+    float m00 = 1;
+    float m01 = 2;
+    float m02 = 3;
+    float m10 = 4;
+    float m11 = 5;
+    float m12 = 6;
+}
+
+// Represents meter/dial/progress parameters.
+// `start_angle` and `end_angle` are in degrees (unlike ArcDataValue, which uses radians).
+// `corner_radius` is in dp/px.
+message MeterDataValue {
+    float value = 1;
+    float start_angle = 2;
+    float end_angle = 3;
+    float corner_radius = 4;
+    bool discrete = 5;
+    float discrete_value = 6;
+}
+
 // Strongly typed union of property values animated by the Squoosh engine.
 // This replaces the legacy JSON serialization of keyframe values.
 message CustomKeyframeValue {
     oneof value {
         // For floating point properties like opacity, translation, etc.
-        // Rotation values are typically in degrees when coming from Figma.
+        // Rotation values are in degrees across plugin, proto, HAR, and Kotlin.
         float scalar = 1;
         // For corner radius animations.
         CornerRadiiValue radii = 2;
@@ -75,6 +123,16 @@ message CustomKeyframeValue {
         GradientValue gradient = 4;
         // For arc data animations.
         ArcDataValue arc = 5;
+        // For per-edge stroke weight animations.
+        StrokeWeightsValue stroke_weights = 6;
+        // For single shadow animations (e.g. textShadow).
+        ShadowValue shadow = 7;
+        // For multi-shadow animations (e.g. boxShadow).
+        ShadowListValue shadows = 8;
+        // For 2D affine transform animations (e.g. image fill transform).
+        Transform2DValue transform = 9;
+        // For meter/progress data animations.
+        MeterDataValue meter_data = 10;
     }
 }
 
