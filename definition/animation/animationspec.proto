@@ -153,8 +153,6 @@ enum PlaybackDirection {
 
 // Specifies the animation iteration count (orthogonal to PlaybackDirection).
 message RepeatType {
-    reserved 4, 5;
-    reserved "ping_pong", "ping_pong_repeat";
     oneof type {
         // Plays a single cycle (1 iteration).
         google.protobuf.Empty no_repeat = 1;
