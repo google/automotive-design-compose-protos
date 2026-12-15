@@ -219,7 +219,8 @@ message NodeAnimation {
     // Importers canonicalize plugin aliases (e.g., "opacity", "translateX", "fills.<idx>.solid")
     // into these exact wire keys before serializing .dcf files.
     // Supported keys: "Opacity", "X", "Y", "Width", "Height", "TranslateX", "TranslateY",
-    // "ScaleX", "ScaleY", "Rotation" (degrees), "CornerRadius", "TopLeftRadius",
+    // "ScaleX", "ScaleY", "Rotation" (degrees, CCW-positive in screen Y-down coordinates:
+    // +90 maps (1, 0) -> (0, -1), matching Figma node.rotation), "CornerRadius", "TopLeftRadius",
     // "TopRightRadius", "BottomRightRadius", "BottomLeftRadius", "StrokeWeight", "ArcData",
     // "FillSolid:<idx>", "FillGradient:<idx>", "StrokeSolid:<idx>", "StrokeGradient:<idx>".
     map<string, CustomTimeline> timelines = 4;
